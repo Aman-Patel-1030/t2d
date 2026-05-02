@@ -1,0 +1,62 @@
+================================================================================
+                         MODEL CARD -- T2D Mortality Prediction
+================================================================================
+
+Generated: 2026-05-01 01:57:38
+
+1. MODEL DETAILS
+   - Task:            Binary classification (mortality prediction in T2D patients)
+   - Best model:      Voting Ensemble
+   - Framework:       scikit-learn / XGBoost / LightGBM / PyTorch (Mamba SSM)
+   - Developed by:    [Author(s)]
+   - Version:         1.0
+
+2. DATASET
+   - Source:          NHANES linked mortality data (type2_dataset_final_clean.csv)
+   - Samples:         7507 total (6005 train / 1502 test)
+   - Features:        51
+   - Target:          MORTSTAT (0 = alive, 1 = deceased)
+   - Class balance:   Class 0: 5386 (71.7%)  |  Class 1: 2121 (28.3%)
+
+3. PREPROCESSING
+   - Missing values:  Median imputation (SimpleImputer)
+   - Scaling:         StandardScaler (zero-mean, unit-variance)
+   - Split:           Stratified 80/20 train/test (random_state=42)
+   - Engineered feats: age_sq, pulse_pressure, waist_bmi_ratio, tg_hdl_ratio,
+                       non_hdl, metabolic_load, eGFR, UACR, CKD_stage, CVD_History
+
+4. HYPERPARAMETERS
+   - XGBoost:         n_estimators=500, max_depth=6, lr=0.05, scale_pos_weight=2.54
+   - Random Forest:   n_estimators=500, max_depth=12, class_weight=balanced
+   - LightGBM:        n_estimators=500, max_depth=6, lr=0.05, scale_pos_weight=2.54
+   - Logistic Reg:    class_weight=balanced, max_iter=1000, solver=lbfgs
+   - Mamba SSM:       d_model=64, n_layers=3, BCEWithLogitsLoss, AdamW(lr=1e-3), early stopping
+   - Voting Ens:      Soft vote (XGB + RF + LR)
+   - Stacking Ens:    XGB + RF + LR, meta-learner=LR, 5-fold CV
+
+5. PERFORMANCE (Test Set)
+   Mamba SSM               AUC=0.7522 [0.7233-0.7785]  F1=0.5473  MCC=0.3293
+   XGBoost                 AUC=0.8441 [0.8219-0.8635]  F1=0.6390  MCC=0.4929
+   Random Forest           AUC=0.8383 [0.8168-0.8581]  F1=0.6148  MCC=0.4740
+   Logistic Regression     AUC=0.8249 [0.8028-0.8452]  F1=0.6342  MCC=0.4687
+   Voting Ensemble         AUC=0.8535 [0.8327-0.8719]  F1=0.6659  MCC=0.5254
+   Stacking Ensemble       AUC=0.8534 [0.8326-0.8717]  F1=0.6539  MCC=0.5002
+
+6. FAIRNESS
+   - Demographic Parity Gap: 0.2678
+   - Equalized Odds Gap:     0.2486
+   - Audited attributes:     Gender (RIAGENDR), Race/Ethnicity (RIDRETH1)
+
+7. LIMITATIONS
+   - Single dataset (NHANES); generalisability to non-US populations is unvalidated.
+   - Observational data -- no causal claims can be made.
+   - Missing data handled with median imputation, which may bias estimates.
+   - All-cause mortality used (not T2D-specific mortality).
+   - Temporal validation on a held-out cohort has not been performed.
+   - Model may perform differently across subpopulations (see fairness audit).
+
+8. INTENDED USE
+   - Research and hypothesis generation only.
+   - NOT intended for individual clinical decision-making without further validation.
+
+================================================================================

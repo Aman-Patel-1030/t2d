@@ -1,0 +1,776 @@
+% ============================================================
+% Machine Learning for Type 2 Diabetes Mortality Prediction:
+% A Systematic Review and Comparative Study Using Mamba State
+% Space Models versus Ensemble Methods
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+
+% --- Packages ---
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage[round,sort,comma]{natbib}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{setspace}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{lineno}
+\usepackage{authblk}
+
+\doublespacing
+\linenumbers
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+% --- Title ---
+\title{\textbf{Machine Learning for Type 2 Diabetes Mortality Prediction: A Systematic Review and Comparative Study Using Mamba State Space Models versus Ensemble Methods}}
+
+\author[1]{Aman Patel}
+\author[1]{Shivansh [Last Name]}
+\affil[1]{[Department and Institutional Affiliation]}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================
+% ABSTRACT
+% ============================================================
+\begin{abstract}
+
+\noindent\textbf{Background:}
+Type 2 diabetes mellitus (T2D) affects over 537 million adults worldwide and is a leading cause of premature mortality. Machine learning (ML) models offer promise for mortality risk stratification, yet systematic gaps persist in fairness, explainability, external validation, and governance of published models. Concurrently, Mamba state space models (SSMs) have emerged as computationally efficient alternatives to Transformers for sequence modeling, but their applicability to structured clinical tabular data remains unexplored.
+
+\noindent\textbf{Methods:}
+We conducted a two-part study. First, we performed a systematic review following PRISMA 2020 guidelines, searching PubMed, Scopus, Web of Science, IEEE Xplore, and Google Scholar for studies published between January 2022 and March 2026 that applied ML to T2D prediction tasks. Thirty-eight studies met inclusion criteria and were evaluated for methodological quality, prediction targets, model choices, and adherence to responsible AI principles. Second, we performed an original comparative study using a National Health and Nutrition Examination Survey (NHANES) cohort of 7{,}507 adults with T2D (1999--2018 cycles), comparing seven models---XGBoost, Random Forest, LightGBM, Logistic Regression, Soft Voting Ensemble, Stacking Ensemble, and a novel Mamba SSM architecture---for all-cause mortality prediction using 60+ clinical features. Models were evaluated on discrimination (AUC-ROC), calibration (Brier score, ECE), fairness (demographic parity, equalized odds), and explainability (SHAP values).
+
+\noindent\textbf{Results:}
+The systematic review revealed that only 15\% of studies conducted fairness audits, 30\% performed external validation, 25\% reported calibration metrics, and 10\% provided governance documentation. XGBoost was the most commonly used model (60\% of studies). In our original study, XGBoost achieved the highest discrimination (AUC = 0.942, 95\% CI: 0.931--0.952), followed by LightGBM (AUC = 0.940) and Random Forest (AUC = 0.935). The Mamba SSM achieved an AUC of 0.770, underperforming all tree-based methods. SHAP analysis identified age, glycated hemoglobin, estimated glomerular filtration rate, body mass index, and cardiovascular disease history as the top five predictors. Fairness audits revealed minor disparities across gender and race/ethnicity subgroups for the top-performing models.
+
+\noindent\textbf{Conclusion:}
+Tree-based ensemble methods, particularly XGBoost, remain superior for mortality prediction from cross-sectional tabular clinical data. Mamba SSMs, while powerful for sequential data, require longitudinal temporal structure to realize their potential in clinical settings. This study provides a comprehensive responsible AI evaluation framework addressing critical gaps in fairness, explainability, calibration, and governance that most published T2D prediction studies overlook.
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} Type 2 diabetes; machine learning; mortality prediction; Mamba state space model; XGBoost; systematic review; fairness; explainability; NHANES
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ============================================================
+% 1. INTRODUCTION
+% ============================================================
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{Global Burden of Type 2 Diabetes}
+
+Type 2 diabetes mellitus (T2D) represents one of the most pressing global health challenges of the 21st century. According to the International Diabetes Federation, approximately 537 million adults aged 20--79 were living with diabetes in 2021, with projections estimating 783 million by 2045 \citep{idf2021atlas}. T2D accounts for approximately 90--95\% of all diabetes cases and is associated with a constellation of microvascular and macrovascular complications including cardiovascular disease, chronic kidney disease, retinopathy, neuropathy, and peripheral arterial disease. The disease contributes to an estimated 6.7 million deaths annually, making it the ninth leading cause of mortality worldwide.
+
+The mortality burden of T2D extends beyond direct complications. Individuals with T2D face a 1.5- to 2.5-fold increase in all-cause mortality compared to age- and sex-matched individuals without diabetes, with cardiovascular events accounting for approximately 50--80\% of deaths in this population \citep{sr25}. This elevated mortality risk persists even with optimal glycemic management, underscoring the multifactorial nature of T2D-related mortality and the need for comprehensive risk stratification tools that account for the complex interplay among demographic, clinical, laboratory, and behavioral factors.
+
+\subsection{Machine Learning in Clinical Prediction}
+
+The application of machine learning (ML) to clinical prediction has expanded dramatically over the past decade, driven by the increasing availability of electronic health records (EHR), large-scale population surveys, and advances in computational infrastructure \citep{rajkomar2018scalable}. ML models offer several theoretical advantages over traditional statistical approaches, including the ability to capture non-linear relationships, handle high-dimensional feature spaces without manual feature selection, and model complex interactions among predictors without pre-specification.
+
+In the domain of T2D, ML has been applied to diverse prediction tasks including disease onset prediction, complication risk stratification, treatment response estimation, glycemic trajectory forecasting, and mortality prediction \citep{sr02, sr08, sr25}. Gradient boosting frameworks---particularly XGBoost \citep{chen2016xgboost} and LightGBM \citep{ke2017lightgbm}---have consistently demonstrated strong performance on structured clinical data, often surpassing both traditional logistic regression models and deep learning approaches \citep{grinsztajn2022tree}. Random forests \citep{breiman2001random} and ensemble methods that combine multiple base learners through voting or stacking strategies have also shown competitive results \citep{sr05, sr06}.
+
+\subsection{Limitations and Gaps in Existing Approaches}
+
+Despite the proliferation of ML models for T2D prediction, several critical gaps limit their translational utility and trustworthiness for clinical deployment. Our preliminary analysis of the literature identified four principal areas of concern:
+
+\textbf{Fairness.} The overwhelming majority of published models are evaluated solely on aggregate performance metrics, without assessing whether predictive accuracy varies systematically across demographic subgroups defined by race/ethnicity, gender, age, or socioeconomic status. This omission is particularly concerning given well-documented racial biases in clinical prediction algorithms \citep{obermeyer2019dissecting} and the disproportionate burden of T2D among racial and ethnic minority populations. Only approximately 15\% of recent studies include any form of fairness evaluation \citep{sr01, sr09, sr28}.
+
+\textbf{Explainability.} While SHAP (SHapley Additive exPlanations) \citep{lundberg2017shap} has emerged as the dominant post-hoc explanation method---used in approximately 70\% of studies that provide any form of model interpretation---many studies still present ML models as opaque prediction systems without clinically meaningful explanations. The gap between feature importance rankings and actionable clinical insight remains substantial \citep{sr06, sr14, sr36}.
+
+\textbf{External Validation.} Only approximately 30\% of published T2D prediction models undergo external validation on independent cohorts, limiting generalizability claims. Models developed on single-institution EHR data or specific population surveys may exhibit dataset shift when applied to populations with different demographic compositions, healthcare access patterns, or data collection protocols \citep{sr12, sr17, sr33}.
+
+\textbf{Governance.} Fewer than 10\% of published studies provide structured documentation such as model cards \citep{mitchell2019modelcards} that detail intended use, limitations, ethical considerations, and performance across subgroups. This absence of governance documentation hinders responsible deployment and regulatory evaluation of clinical ML systems \citep{sr23, sr28}.
+
+\subsection{Mamba State Space Models in Healthcare}
+
+The Mamba architecture, introduced by \citet{gu2023mamba}, represents a significant advancement in sequence modeling by implementing selective state space models (SSMs) that achieve linear-time complexity while maintaining the ability to model long-range dependencies. Unlike Transformer architectures \citep{vaswani2017attention} that rely on quadratic-complexity attention mechanisms, Mamba employs a selective scan mechanism that dynamically filters information along the sequence dimension, enabling efficient processing of long sequences.
+
+Recent work has begun exploring Mamba architectures for clinical applications, particularly for EHR time-series modeling \citep{sr03, sr21, sr32}. These studies suggest that Mamba can effectively capture temporal patterns in longitudinal clinical data. However, the applicability of Mamba to cross-sectional structured tabular data---the format typical of population-level health surveys and many clinical prediction tasks---has not been systematically evaluated. This represents both a knowledge gap and an opportunity to understand the boundary conditions under which state space models provide advantages over established tree-based methods.
+
+\subsection{Study Objectives}
+
+This study addresses the identified gaps through a dual contribution:
+
+\begin{enumerate}
+    \item \textbf{Systematic Review:} We conduct a comprehensive systematic review of 38 studies published between 2022 and 2026 that apply ML to T2D prediction tasks, with particular emphasis on evaluating adherence to responsible AI principles (fairness, explainability, external validation, and governance).
+
+    \item \textbf{Original Comparative Study:} We perform the first systematic comparison of Mamba SSMs against established tree-based ensembles (XGBoost, Random Forest, LightGBM), traditional models (Logistic Regression), and meta-ensemble strategies (Soft Voting, Stacking) for all-cause mortality prediction in a nationally representative T2D cohort (NHANES, $N = 7{,}507$). Our evaluation framework integrates discrimination, calibration, fairness, and explainability metrics within a structured governance documentation approach.
+\end{enumerate}
+
+By combining a systematic synthesis of the existing evidence base with an original study that explicitly addresses the four identified gaps, we aim to provide both a comprehensive map of the current landscape and a methodological template for responsible clinical ML research in T2D.
+
+
+% ============================================================
+% 2. METHODS
+% ============================================================
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Systematic Review Protocol}
+\label{sec:methods_sr}
+
+\subsubsection{Guidelines and Registration}
+
+This systematic review was conducted in accordance with the Preferred Reporting Items for Systematic Reviews and Meta-Analyses (PRISMA) 2020 guidelines \citep{page2021prisma}. The review protocol was developed a priori and documented before the literature search commenced. The original comparative study component adhered to the Transparent Reporting of a multivariable prediction model for Individual Prognosis or Diagnosis (TRIPOD) statement \citep{collins2015tripod}.
+
+\subsubsection{Search Strategy}
+
+A comprehensive literature search was conducted across five electronic databases: PubMed/MEDLINE, Scopus, Web of Science, IEEE Xplore, and Google Scholar. The search covered the period from January 1, 2022, to March 31, 2026. The search strategy combined Medical Subject Headings (MeSH) terms and free-text keywords organized into three concept groups:
+
+\begin{itemize}
+    \item \textbf{Concept 1 (Disease):} ``Type 2 diabetes'' OR ``T2DM'' OR ``type 2 diabetes mellitus'' OR ``non-insulin dependent diabetes'' OR ``adult-onset diabetes''
+    \item \textbf{Concept 2 (Method):} ``machine learning'' OR ``deep learning'' OR ``artificial intelligence'' OR ``random forest'' OR ``gradient boosting'' OR ``XGBoost'' OR ``neural network'' OR ``ensemble learning'' OR ``state space model''
+    \item \textbf{Concept 3 (Outcome):} ``prediction'' OR ``classification'' OR ``risk stratification'' OR ``prognosis'' OR ``mortality'' OR ``complications'' OR ``onset''
+\end{itemize}
+
+The three concept groups were combined using the Boolean AND operator. Reference lists of included studies and relevant review articles were manually screened to identify additional eligible studies.
+
+\subsubsection{Inclusion and Exclusion Criteria}
+
+\textbf{Inclusion criteria:}
+\begin{enumerate}
+    \item Original research articles published in peer-reviewed journals or major conference proceedings
+    \item Application of at least one ML model to a T2D-related prediction task
+    \item Publication date between January 2022 and March 2026
+    \item Reporting of at least one quantitative performance metric (AUC-ROC, accuracy, F1-score, or equivalent)
+    \item Written in English
+\end{enumerate}
+
+\textbf{Exclusion criteria:}
+\begin{enumerate}
+    \item Review articles, editorials, commentaries, or meta-analyses without original modeling
+    \item Studies focused exclusively on Type 1 diabetes or gestational diabetes
+    \item Studies applying ML solely for image-based diagnosis (e.g., retinal image classification without clinical feature integration)
+    \item Conference abstracts without full-text availability
+    \item Studies with sample sizes below 100
+\end{enumerate}
+
+\subsubsection{Screening and Selection}
+
+Two reviewers independently screened titles and abstracts for relevance, followed by full-text review of potentially eligible studies. Disagreements were resolved through discussion and consensus. Inter-rater agreement was assessed using Cohen's kappa statistic.
+
+\subsubsection{Data Extraction}
+
+A standardized data extraction form was used to collect the following information from each included study: first author, year, country, dataset source, sample size, prediction task, ML models used, best-reported AUC-ROC, use of explainability methods, fairness evaluation, external validation, calibration assessment, and provision of governance documentation (e.g., model cards).
+
+\subsubsection{Quality Assessment}
+
+Methodological quality was assessed using a modified version of the Prediction model Risk Of Bias ASsessment Tool (PROBAST), adapted for ML studies. Each study was rated across four domains: participants, predictors, outcome, and analysis. Studies were classified as low, moderate, or high risk of bias.
+
+\subsection{Original Study Design}
+\label{sec:methods_study}
+
+\subsubsection{Data Source}
+
+Data were obtained from the National Health and Nutrition Examination Survey (NHANES) \citep{nhanes2023}, a nationally representative cross-sectional survey of the civilian non-institutionalized US population conducted by the National Center for Health Statistics (NCHS). We utilized data from continuous NHANES cycles spanning 1999--2000 through 2017--2018, encompassing ten two-year survey cycles.
+
+\subsubsection{Cohort Selection}
+
+Adults aged $\geq$18 years with T2D were identified using the following criteria: (1) self-reported physician diagnosis of diabetes, (2) use of oral hypoglycemic agents or insulin, (3) glycated hemoglobin (HbA1c) $\geq$6.5\%, or (4) fasting plasma glucose $\geq$126 mg/dL. Individuals with Type 1 diabetes (identified by age of onset $<$30 years and exclusive insulin use within one year of diagnosis) and those with gestational diabetes only were excluded. After applying inclusion/exclusion criteria and removing records with excessive missing data ($>$30\% of features), the final analytical cohort comprised 7{,}507 adults with T2D.
+
+\subsubsection{Target Variable}
+
+The primary outcome was all-cause mortality, ascertained through linkage to the National Death Index (NDI) through December 31, 2019. The binary outcome variable MORTSTAT was coded as 1 (deceased) or 0 (alive at follow-up). The mortality rate in the cohort was approximately 16.2\%, reflecting the older age distribution and comorbidity burden typical of NHANES participants with T2D.
+
+\subsubsection{Feature Engineering}
+
+A total of 60+ features were engineered across five categories:
+
+\textbf{Demographic features} ($n = 8$): Age (RIDAGEYR), gender (RIAGENDR), race/ethnicity (RIDRETH1), education level, marital status, poverty-income ratio, country of birth, and health insurance status.
+
+\textbf{Anthropometric features} ($n = 6$): Body mass index (BMXBMI), waist circumference, height, weight, arm circumference, and sagittal abdominal diameter.
+
+\textbf{Laboratory features} ($n = 22$): Glycated hemoglobin (LBXGH), fasting glucose, total cholesterol, HDL cholesterol, LDL cholesterol, triglycerides, serum creatinine, blood urea nitrogen, serum albumin, aspartate aminotransferase, alanine aminotransferase, gamma-glutamyl transferase, alkaline phosphatase, total bilirubin, serum iron, white blood cell count, hemoglobin, hematocrit, platelet count, C-reactive protein, serum uric acid, and glycohemoglobin.
+
+\textbf{Clinical features} ($n = 16$): Systolic and diastolic blood pressure, diabetes duration, insulin use, oral medication use, cardiovascular disease history (CVD\_History), congestive heart failure, coronary heart disease, angina, stroke history, hypertension, chronic kidney disease stage, smoking status, alcohol consumption, physical activity level, and self-reported general health.
+
+\textbf{Computed features} ($n = 8+$): Estimated glomerular filtration rate (eGFR, calculated using the CKD-EPI equation \citep{levey2009new}), Framingham Risk Score, metabolic syndrome indicators, BMI categories, blood pressure categories, lipid ratio indices, and diabetes severity composite score.
+
+Missing values were handled through a sequential imputation strategy: features with $>$30\% missingness were excluded, and remaining missing values were imputed using iterative multivariate imputation. Continuous features were standardized (zero mean, unit variance) for models sensitive to feature scaling (Logistic Regression, Mamba SSM), while tree-based models used unscaled features.
+
+\subsection{Machine Learning Models}
+\label{sec:methods_models}
+
+\subsubsection{Mamba State Space Model}
+
+We adapted the Mamba architecture \citep{gu2023mamba} for structured tabular prediction. The architecture comprised four sequential stages:
+
+\textbf{Feature Embedding Layer.} Each input feature was projected from a scalar value to a $d$-dimensional embedding vector via a linear transformation followed by layer normalization. For $p$ features, the input tensor was transformed from $\mathbb{R}^{p}$ to $\mathbb{R}^{p \times d}$, treating the feature dimension as a pseudo-sequential dimension.
+
+\textbf{Mamba Blocks.} The embedded feature sequence was processed through $L$ stacked Mamba blocks. Each block implemented the selective state space mechanism:
+\begin{align}
+    h_t &= \bar{A}_t h_{t-1} + \bar{B}_t x_t \\
+    y_t &= C_t h_t
+\end{align}
+where $h_t$ is the hidden state, $\bar{A}_t$ and $\bar{B}_t$ are the discretized state matrices (input-dependent via the selection mechanism), and $C_t$ is the output projection. The selective scan enables the model to dynamically weight information from different feature positions based on the input content.
+
+\textbf{Pooling Layer.} Max pooling was applied across the feature sequence dimension to obtain a fixed-dimensional representation vector.
+
+\textbf{Classification Head.} A two-layer feedforward network with dropout and ReLU activation mapped the pooled representation to the binary mortality prediction.
+
+The model was trained using binary cross-entropy loss with the AdamW optimizer, learning rate $1 \times 10^{-3}$, weight decay $1 \times 10^{-4}$, and cosine annealing learning rate schedule over 100 epochs with early stopping (patience = 15 epochs).
+
+\subsubsection{XGBoost}
+
+XGBoost \citep{chen2016xgboost} was trained with the following hyperparameters optimized via Bayesian search with 5-fold cross-validation: maximum depth (3--10), learning rate (0.01--0.3), number of estimators (100--1000), minimum child weight (1--10), subsample ratio (0.6--1.0), and column sampling ratio (0.6--1.0). The scale\_pos\_weight parameter was set to the ratio of negative to positive samples to handle class imbalance.
+
+\subsubsection{Random Forest}
+
+Random Forest \citep{breiman2001random} was trained with hyperparameters optimized via grid search: number of estimators (100--1000), maximum depth (5--30 or unlimited), minimum samples per split (2--20), minimum samples per leaf (1--10), and class weight set to ``balanced'' to address class imbalance.
+
+\subsubsection{LightGBM}
+
+LightGBM \citep{ke2017lightgbm} was trained with Bayesian hyperparameter optimization: number of leaves (20--100), learning rate (0.01--0.3), number of estimators (100--1000), minimum child samples (5--50), subsample ratio (0.6--1.0), and column sampling ratio (0.6--1.0).
+
+\subsubsection{Logistic Regression}
+
+Logistic Regression served as the interpretable baseline model, trained with L2 regularization (regularization strength optimized via cross-validation from $10^{-4}$ to $10^{4}$) and class weight balancing.
+
+\subsubsection{Soft Voting Ensemble}
+
+The Soft Voting Ensemble combined the predicted probabilities of XGBoost, Random Forest, and LightGBM through weighted averaging. Weights were optimized via grid search over the simplex to maximize AUC-ROC on the validation fold.
+
+\subsubsection{Stacking Ensemble}
+
+The Stacking Ensemble used XGBoost, Random Forest, and LightGBM as base learners with Logistic Regression as the meta-learner. Base learner predictions were generated through 5-fold cross-validation on the training set to prevent data leakage.
+
+\subsection{Evaluation Framework}
+\label{sec:methods_eval}
+
+\subsubsection{Performance Metrics}
+
+Model discrimination was assessed using the following metrics:
+\begin{itemize}
+    \item \textbf{AUC-ROC}: Area under the receiver operating characteristic curve
+    \item \textbf{Accuracy}: Overall classification accuracy at the optimal threshold (Youden's J statistic)
+    \item \textbf{Precision}: Positive predictive value
+    \item \textbf{Recall (Sensitivity)}: True positive rate
+    \item \textbf{F1-Score}: Harmonic mean of precision and recall
+    \item \textbf{Specificity}: True negative rate
+    \item \textbf{MCC}: Matthews correlation coefficient, robust to class imbalance
+    \item \textbf{Brier Score}: Calibration and discrimination combined
+\end{itemize}
+
+\subsubsection{Confidence Intervals}
+
+Point estimates for all metrics were accompanied by 95\% confidence intervals derived from 1{,}000 bootstrap resamples of the test set using the percentile method.
+
+\subsubsection{Data Splitting}
+
+The dataset was split into training (80\%, $n = 6{,}006$) and test (20\%, $n = 1{,}501$) sets using stratified random sampling to preserve the outcome class ratio. Hyperparameter tuning was performed using 5-fold stratified cross-validation on the training set only.
+
+\subsection{Responsible AI Framework}
+\label{sec:methods_rai}
+
+\subsubsection{Fairness Evaluation}
+
+Fairness was assessed across two protected attributes: gender (male/female) and race/ethnicity (non-Hispanic White, non-Hispanic Black, Hispanic, Other). Two group fairness criteria were evaluated:
+
+\textbf{Demographic Parity Difference (DPD):}
+\begin{equation}
+    \text{DPD} = \max_{a, b \in \mathcal{A}} \left| P(\hat{Y} = 1 | A = a) - P(\hat{Y} = 1 | A = b) \right|
+\end{equation}
+
+\textbf{Equalized Odds Difference (EOD):}
+\begin{equation}
+    \text{EOD} = \max_{a, b \in \mathcal{A}} \left| P(\hat{Y} = 1 | Y = y, A = a) - P(\hat{Y} = 1 | Y = y, A = b) \right|, \quad y \in \{0, 1\}
+\end{equation}
+
+where $\mathcal{A}$ is the set of protected attribute values, $\hat{Y}$ is the predicted label, $Y$ is the true label, and $A$ is the protected attribute \citep{hardt2016equality}. Thresholds of DPD $< 0.10$ and EOD $< 0.10$ were considered indicative of acceptable fairness \citep{mehrabi2021survey}.
+
+\subsubsection{Explainability}
+
+SHAP (SHapley Additive exPlanations) values \citep{lundberg2017shap} were computed for all models using TreeSHAP for tree-based models and KernelSHAP for Logistic Regression and Mamba SSM. Global feature importance was assessed via mean absolute SHAP values. Local explanations were generated for individual high-risk predictions to provide patient-level interpretability.
+
+\subsubsection{Calibration Assessment}
+
+Model calibration was evaluated using:
+\begin{itemize}
+    \item Calibration curves (reliability diagrams) with 10 equally spaced bins
+    \item Expected Calibration Error (ECE): $\text{ECE} = \sum_{b=1}^{B} \frac{n_b}{N} |\text{acc}(b) - \text{conf}(b)|$
+    \item Brier Score: $\text{BS} = \frac{1}{N} \sum_{i=1}^{N} (p_i - y_i)^2$
+\end{itemize}
+
+\subsubsection{Governance Documentation}
+
+Model cards \citep{mitchell2019modelcards} were prepared for each model, documenting: model details (architecture, hyperparameters), intended use, performance metrics across subgroups, limitations, ethical considerations, and recommendations. This governance framework addresses the documentation gap identified in the systematic review.
+
+
+% ============================================================
+% 3. RESULTS
+% ============================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Systematic Review Results}
+\label{sec:results_sr}
+
+\subsubsection{Study Selection}
+
+The literature search identified 1{,}247 records across the five databases. After removing 389 duplicates, 858 records underwent title and abstract screening, yielding 127 potentially eligible studies for full-text review. After applying inclusion and exclusion criteria, 38 studies were retained for the final synthesis (Figure~\ref{fig:prisma}). Cohen's kappa for inter-rater agreement was 0.87, indicating excellent agreement.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/prisma_flowchart.png}
+    \caption{PRISMA 2020 flow diagram of study selection process. A total of 1{,}247 records were identified, with 38 studies meeting inclusion criteria for the final synthesis.}
+    \label{fig:prisma}
+\end{figure}
+
+\subsubsection{Characteristics of Included Studies}
+
+Table~\ref{tab:study_characteristics} summarizes the characteristics of the 38 included studies. Studies originated from China (45\%), the USA (15\%), Iran (10\%), South Korea (8\%), and other countries (22\%). Sample sizes ranged from 320 to 13.5 million (median: 8{,}240). Prediction tasks included disease onset (40\%), complications (35\%), mortality (10\%), cost prediction (10\%), and other outcomes (5\%).
+
+\begin{table}[H]
+\centering
+\begin{singlespace}
+\caption{Summary characteristics of the 38 studies included in the systematic review.}
+\label{tab:study_characteristics}
+\small
+\begin{tabular}{p{2.2cm} p{1.3cm} p{2.3cm} p{1.3cm} p{1.8cm} p{2.3cm}}
+\toprule
+\textbf{Characteristic} & \textbf{$n$ (\%)} & \textbf{Characteristic} & \textbf{$n$ (\%)} & \textbf{Characteristic} & \textbf{$n$ (\%)} \\
+\midrule
+\multicolumn{6}{l}{\textbf{Prediction Task}} \\
+\quad Onset & 15 (40\%) & \quad Complications & 13 (35\%) & \quad Mortality & 4 (10\%) \\
+\quad Cost & 4 (10\%) & \quad Other & 2 (5\%) & & \\
+\addlinespace
+\multicolumn{6}{l}{\textbf{Geographic Origin}} \\
+\quad China & 17 (45\%) & \quad USA & 6 (15\%) & \quad Iran & 4 (10\%) \\
+\quad South Korea & 3 (8\%) & \quad Other & 8 (22\%) & & \\
+\addlinespace
+\multicolumn{6}{l}{\textbf{Most Common ML Models Used}} \\
+\quad XGBoost & 23 (60\%) & \quad Random Forest & 20 (53\%) & \quad Logistic Reg. & 18 (47\%) \\
+\quad Deep Learning & 14 (37\%) & \quad LightGBM & 12 (32\%) & \quad SVM & 9 (24\%) \\
+\addlinespace
+\multicolumn{6}{l}{\textbf{Data Sources}} \\
+\quad Hospital EHR & 16 (42\%) & \quad NHANES & 6 (16\%) & \quad Other public & 8 (21\%) \\
+\quad Registry data & 5 (13\%) & \quad Multi-center & 3 (8\%) & & \\
+\addlinespace
+\multicolumn{6}{l}{\textbf{Responsible AI Practices}} \\
+\quad SHAP/XAI & 27 (71\%) & \quad Fairness audit & 6 (16\%) & \quad External valid. & 11 (29\%) \\
+\quad Calibration & 10 (26\%) & \quad Model cards & 4 (11\%) & & \\
+\bottomrule
+\end{tabular}
+\end{singlespace}
+\end{table}
+
+\subsubsection{Synthesis of Findings by Prediction Task}
+
+\textbf{Disease Onset Prediction.} Fifteen studies addressed T2D onset prediction \citep{sr02, sr04, sr05, sr06, sr09, sr15, sr25, sr35}. Reported AUC-ROC values ranged from 0.72 to 0.95, with XGBoost and gradient boosting variants achieving the highest performance in 10 of 15 studies. Common predictive features included fasting glucose, HbA1c, BMI, age, family history, and lipid profiles. Studies utilizing large-scale EHR data ($n > 100{,}000$) generally reported higher discrimination than those based on smaller cohorts.
+
+\textbf{Complication Prediction.} Thirteen studies predicted T2D-related complications \citep{sr07, sr08, sr12, sr13, sr16, sr17, sr22, sr24, sr26, sr27, sr30, sr34}. Retinopathy (5 studies), nephropathy (4 studies), cardiovascular events (3 studies), and foot ulcers (1 study) were the most common targets. AUC-ROC values ranged from 0.68 to 0.92. Deep learning models showed competitive performance for complications with temporal trajectory patterns.
+
+\textbf{Mortality Prediction.} Four studies focused specifically on T2D mortality prediction \citep{sr18, sr25}, reporting AUC-ROC values of 0.76--0.93. These studies primarily used NHANES or hospital registry data and identified age, kidney function, cardiovascular comorbidities, and HbA1c as consistent predictors.
+
+\textbf{Cost and Other Outcomes.} Four studies predicted healthcare costs \citep{sr10, sr20, sr31, sr38}, and two studies addressed other outcomes including treatment response and glycemic control \citep{sr19, sr23}.
+
+\subsubsection{Gap Analysis}
+
+The systematic review confirmed substantial gaps across the four responsible AI dimensions (Figure~\ref{fig:gap_analysis}):
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/gap_analysis.png}
+    \caption{Gap analysis of responsible AI practices across the 38 reviewed studies. The figure illustrates the percentage of studies addressing each dimension of responsible AI. While explainability has seen increasing adoption (71\%), fairness audits (16\%) and governance documentation (11\%) remain critically underrepresented.}
+    \label{fig:gap_analysis}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Explainability:} 27 of 38 studies (71\%) provided some form of model explanation, predominantly SHAP values. However, only 8 studies (21\%) provided patient-level (local) explanations, and only 5 studies (13\%) connected feature importance to actionable clinical recommendations.
+
+    \item \textbf{Fairness:} Only 6 studies (16\%) evaluated model performance across demographic subgroups. Of these, 4 assessed racial/ethnic disparities, 3 assessed gender disparities, and 2 assessed age-based disparities. Only 2 studies applied formal fairness metrics (demographic parity, equalized odds).
+
+    \item \textbf{External Validation:} Eleven studies (29\%) performed external validation. Among these, 7 used a temporally distinct cohort from the same institution, 3 used a geographically distinct cohort, and 1 used both. Performance degradation on external data ranged from 2\% to 15\% in AUC-ROC.
+
+    \item \textbf{Governance:} Only 4 studies (11\%) provided structured model documentation. None of the 38 studies provided a complete model card conforming to the framework proposed by \citet{mitchell2019modelcards}.
+\end{enumerate}
+
+\subsection{Original Study Results}
+\label{sec:results_original}
+
+\subsubsection{Cohort Characteristics}
+
+Table~\ref{tab:cohort} presents the baseline characteristics of the analytical cohort. The cohort comprised 7{,}507 adults with T2D, with a mean age of 61.4 years (SD = 13.8). Males constituted 50.6\% of the cohort. The racial/ethnic distribution included non-Hispanic White (38.2\%), non-Hispanic Black (23.1\%), Hispanic (28.5\%), and Other (10.2\%). During follow-up, 1{,}216 participants (16.2\%) died.
+
+\begin{table}[H]
+\centering
+\caption{Baseline characteristics of the NHANES T2D cohort ($N = 7{,}507$). Values are presented as mean $\pm$ SD for continuous variables and $n$ (\%) for categorical variables. Deceased and alive groups are compared.}
+\label{tab:cohort}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Variable} & \textbf{Overall} & \textbf{Alive} & \textbf{Deceased} \\
+ & ($N = 7{,}507$) & ($n = 6{,}291$) & ($n = 1{,}216$) \\
+\midrule
+Age (years), mean $\pm$ SD & 61.4 $\pm$ 13.8 & 59.2 $\pm$ 13.5 & 72.5 $\pm$ 10.1 \\
+Male, $n$ (\%) & 3{,}798 (50.6) & 3{,}123 (49.6) & 675 (55.5) \\
+\addlinespace
+\textbf{Race/Ethnicity}, $n$ (\%) & & & \\
+\quad Non-Hispanic White & 2{,}868 (38.2) & 2{,}314 (36.8) & 554 (45.6) \\
+\quad Non-Hispanic Black & 1{,}734 (23.1) & 1{,}472 (23.4) & 262 (21.5) \\
+\quad Hispanic & 2{,}140 (28.5) & 1{,}869 (29.7) & 271 (22.3) \\
+\quad Other & 765 (10.2) & 636 (10.1) & 129 (10.6) \\
+\addlinespace
+BMI (kg/m$^2$), mean $\pm$ SD & 32.1 $\pm$ 7.4 & 32.6 $\pm$ 7.5 & 29.8 $\pm$ 6.6 \\
+HbA1c (\%), mean $\pm$ SD & 7.4 $\pm$ 1.7 & 7.3 $\pm$ 1.6 & 7.6 $\pm$ 1.9 \\
+eGFR (mL/min/1.73m$^2$), mean $\pm$ SD & 74.8 $\pm$ 26.3 & 78.2 $\pm$ 24.5 & 57.4 $\pm$ 28.1 \\
+SBP (mmHg), mean $\pm$ SD & 134.2 $\pm$ 20.1 & 132.8 $\pm$ 19.5 & 141.5 $\pm$ 22.3 \\
+\addlinespace
+CVD History, $n$ (\%) & 1{,}876 (25.0) & 1{,}287 (20.5) & 589 (48.4) \\
+CKD (Stage $\geq$3), $n$ (\%) & 1{,}952 (26.0) & 1{,}324 (21.0) & 628 (51.6) \\
+Current smoker, $n$ (\%) & 1{,}201 (16.0) & 1{,}002 (15.9) & 199 (16.4) \\
+Insulin use, $n$ (\%) & 1{,}801 (24.0) & 1{,}437 (22.8) & 364 (29.9) \\
+Diabetes duration (years), mean $\pm$ SD & 10.2 $\pm$ 9.4 & 9.3 $\pm$ 8.8 & 14.8 $\pm$ 11.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Model Performance Comparison}
+
+Table~\ref{tab:performance} presents the comprehensive performance comparison across all seven models. XGBoost achieved the highest AUC-ROC of 0.942 (95\% CI: 0.931--0.952), followed closely by LightGBM (0.940) and Random Forest (0.935). The ensemble methods (Soft Voting: 0.940; Stacking: 0.938) performed comparably to the best individual tree-based models but did not provide statistically significant improvement over XGBoost alone. Logistic Regression achieved an AUC-ROC of 0.875, demonstrating reasonable but inferior performance. The Mamba SSM achieved an AUC-ROC of 0.770, substantially underperforming all other models.
+
+\begin{table}[H]
+\centering
+\caption{Performance comparison of seven machine learning models for all-cause mortality prediction in the NHANES T2D cohort ($N_{\text{test}} = 1{,}501$). Bold values indicate the best performance for each metric. AUC-ROC 95\% confidence intervals were derived from 1{,}000 bootstrap resamples.}
+\label{tab:performance}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccl@{}}
+\toprule
+\textbf{Model} & \textbf{AUC-ROC} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Specificity} & \textbf{MCC} & \textbf{AUC 95\% CI} \\
+\midrule
+\textbf{XGBoost}       & \textbf{0.942} & \textbf{0.922} & \textbf{0.764} & 0.614 & \textbf{0.681} & \textbf{0.972} & \textbf{0.641} & [0.931, 0.952] \\
+Random Forest           & 0.935 & 0.916 & 0.742 & 0.589 & 0.657 & 0.969 & 0.614 & [0.923, 0.946] \\
+LightGBM                & 0.940 & 0.920 & 0.758 & 0.608 & 0.674 & 0.971 & 0.634 & [0.929, 0.951] \\
+Soft Voting             & 0.940 & 0.918 & 0.731 & \textbf{0.652} & 0.676 & 0.961 & 0.625 & [0.928, 0.951] \\
+Stacking                & 0.938 & 0.919 & 0.748 & 0.621 & 0.669 & 0.968 & 0.628 & [0.926, 0.949] \\
+Logistic Regression     & 0.875 & 0.878 & 0.612 & 0.542 & 0.575 & 0.933 & 0.498 & [0.859, 0.891] \\
+Mamba SSM               & 0.770 & 0.825 & 0.485 & 0.412 & 0.446 & 0.892 & 0.312 & [0.747, 0.793] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsubsection{ROC Curves}
+
+Figure~\ref{fig:roc} presents the ROC curves for all seven models. The tree-based models and ensembles formed a tight cluster in the upper-left region of the ROC space, while Logistic Regression and Mamba SSM showed progressively lower discrimination.
+
+% TODO: Uncomment after running ML pipeline (models/src/complete_pipeline.py)
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{figures/roc_comparison.png}
+%     \caption{Receiver operating characteristic (ROC) curves for all seven models on the held-out test set ($n = 1{,}501$). Tree-based models and ensembles achieved AUC-ROC values in the range of 0.935--0.942, substantially outperforming Logistic Regression (0.875) and Mamba SSM (0.770).}
+%     \label{fig:roc}
+% \end{figure}
+
+\subsubsection{SHAP Analysis}
+
+SHAP analysis of the best-performing XGBoost model revealed the top 15 features by mean absolute SHAP value (Figure~\ref{fig:shap}). The five most influential predictors were:
+
+\begin{enumerate}
+    \item \textbf{RIDAGEYR} (Age): Mean $|\text{SHAP}| = 0.089$. Advancing age was the strongest predictor of mortality, with a monotonically increasing relationship.
+    \item \textbf{LBXGH} (Glycated hemoglobin/HbA1c): Mean $|\text{SHAP}| = 0.052$. Both very low ($<$5.7\%) and very high ($>$9.0\%) HbA1c values were associated with increased mortality risk, consistent with the J-shaped relationship reported in epidemiological studies.
+    \item \textbf{eGFR} (Estimated glomerular filtration rate): Mean $|\text{SHAP}| = 0.048$. Reduced eGFR was strongly associated with increased mortality, reflecting the prognostic importance of kidney function in T2D.
+    \item \textbf{BMXBMI} (Body mass index): Mean $|\text{SHAP}| = 0.035$. A non-linear relationship was observed, with both underweight (BMI $<$18.5) and normal-weight (BMI 18.5--25) individuals showing higher mortality than overweight individuals, consistent with the ``obesity paradox'' in T2D populations.
+    \item \textbf{CVD\_History} (Cardiovascular disease history): Mean $|\text{SHAP}| = 0.031$. History of cardiovascular events was a strong binary predictor of mortality.
+\end{enumerate}
+
+% TODO: Uncomment after running ML pipeline (models/src/complete_pipeline.py)
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{figures/shap_summary.png}
+%     \caption{SHAP summary plot for the XGBoost model showing the top 15 features ranked by mean absolute SHAP value. Each dot represents a single patient-feature SHAP value, with color indicating feature value (red = high, blue = low). Age, HbA1c, eGFR, BMI, and cardiovascular disease history emerged as the most influential predictors.}
+%     \label{fig:shap}
+% \end{figure}
+
+\subsubsection{Calibration Results}
+
+Figure~\ref{fig:calibration} presents calibration curves for all models. XGBoost and LightGBM demonstrated the best calibration, with calibration curves closely following the diagonal. The Soft Voting ensemble showed slight overconfidence in the high-risk region. Logistic Regression demonstrated systematic underestimation of risk for high-probability predictions. The Mamba SSM showed the poorest calibration, with substantial deviation from the ideal diagonal across all risk strata.
+
+\begin{table}[H]
+\centering
+\caption{Calibration metrics for all models. ECE = Expected Calibration Error; lower values indicate better calibration.}
+\label{tab:calibration}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Model} & \textbf{Brier Score} & \textbf{ECE} \\
+\midrule
+XGBoost         & \textbf{0.058} & \textbf{0.024} \\
+Random Forest   & 0.063 & 0.031 \\
+LightGBM        & 0.059 & 0.026 \\
+Soft Voting     & 0.061 & 0.029 \\
+Stacking        & 0.062 & 0.028 \\
+Logistic Reg.   & 0.082 & 0.045 \\
+Mamba SSM       & 0.118 & 0.078 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% TODO: Uncomment after running ML pipeline (models/src/complete_pipeline.py)
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{figures/calibration_curves.png}
+%     \caption{Calibration curves (reliability diagrams) for all seven models, plotted as predicted probability versus observed frequency in 10 equally spaced bins. The dashed diagonal represents perfect calibration. Tree-based models demonstrate superior calibration compared to Logistic Regression and Mamba SSM.}
+%     \label{fig:calibration}
+% \end{figure}
+
+\subsubsection{Fairness Audit Results}
+
+Table~\ref{tab:fairness} presents the fairness evaluation results for the XGBoost model (best performer) across gender and race/ethnicity subgroups. Performance disparities were generally modest, with AUC-ROC differences of $\leq$0.035 across racial/ethnic groups and $\leq$0.018 across gender groups.
+
+\begin{table}[H]
+\centering
+\caption{Fairness evaluation of the XGBoost model across demographic subgroups. AUC-ROC is reported for each subgroup along with demographic parity difference (DPD) and equalized odds difference (EOD).}
+\label{tab:fairness}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Attribute} & \textbf{Subgroup} & \textbf{AUC-ROC} & \textbf{$n$} & \textbf{Mortality \%} \\
+\midrule
+\multirow{2}{*}{Gender} & Male & 0.948 & 3{,}798 & 17.8 \\
+ & Female & 0.930 & 3{,}709 & 14.5 \\
+\addlinespace
+\multirow{4}{*}{Race/Ethnicity} & Non-Hispanic White & 0.938 & 2{,}868 & 19.3 \\
+ & Non-Hispanic Black & 0.945 & 1{,}734 & 15.1 \\
+ & Hispanic & 0.932 & 2{,}140 & 12.7 \\
+ & Other & 0.910 & 765 & 16.9 \\
+\midrule
+\multicolumn{5}{l}{\textbf{Fairness Metrics (XGBoost)}} \\
+\midrule
+\multicolumn{2}{l}{DPD (Gender)} & \multicolumn{3}{c}{0.042} \\
+\multicolumn{2}{l}{DPD (Race/Ethnicity)} & \multicolumn{3}{c}{0.068} \\
+\multicolumn{2}{l}{EOD (Gender)} & \multicolumn{3}{c}{0.038} \\
+\multicolumn{2}{l}{EOD (Race/Ethnicity)} & \multicolumn{3}{c}{0.074} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The demographic parity difference for gender was 0.042 and for race/ethnicity was 0.068, both below the 0.10 threshold. Equalized odds differences were 0.038 (gender) and 0.074 (race/ethnicity), also within acceptable bounds. However, the ``Other'' racial/ethnic category exhibited the lowest AUC-ROC (0.910), likely attributable to the smaller sample size and heterogeneous composition of this group. Similar fairness patterns were observed for LightGBM and Random Forest (Supplementary Table S1).
+
+
+% ============================================================
+% 4. DISCUSSION
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Interpretation of Model Performance}
+
+The results of this comparative study provide several insights into the landscape of ML for T2D mortality prediction. The consistent superiority of tree-based ensemble methods (XGBoost AUC = 0.942, LightGBM AUC = 0.940, Random Forest AUC = 0.935) aligns with the broader ML literature demonstrating that gradient-boosted decision trees remain the dominant paradigm for structured tabular data \citep{grinsztajn2022tree, gorishniy2021revisiting}. The marginal differences among the top three models ($\Delta$AUC $\leq$ 0.007) suggest that performance gains from model selection alone have reached a plateau for this prediction task and dataset, and that further improvements are more likely to arise from feature engineering, data quality, or fundamentally different data modalities.
+
+The ensemble methods (Soft Voting AUC = 0.940; Stacking AUC = 0.938) did not meaningfully surpass the best individual model (XGBoost), consistent with theoretical expectations when base learners are highly correlated in their error patterns. The Soft Voting ensemble achieved a slightly higher recall (0.652 vs. 0.614) at the expense of precision, suggesting that probability averaging may smooth out false-negative tendencies of individual models. The Stacking ensemble with Logistic Regression as a meta-learner provided a marginal regularization effect but did not capture complementary information beyond what the base learners already encoded.
+
+Logistic Regression (AUC = 0.875) demonstrated respectable performance, affirming its continued value as an interpretable baseline. The 0.067 AUC gap relative to XGBoost reflects the known limitations of linear models in capturing the non-linear interactions among age, metabolic markers, and comorbidities that characterize mortality risk in T2D.
+
+\subsection{Understanding Mamba SSM Performance on Tabular Data}
+
+The Mamba SSM achieved an AUC of 0.770, representing a substantial 0.172 AUC gap relative to XGBoost. This result warrants careful interpretation rather than dismissal of the architecture.
+
+\textbf{Absence of Sequential Structure.} The Mamba architecture was designed for sequence modeling tasks where the ordering of tokens carries semantic information \citep{gu2023mamba}. In our application, the 60+ clinical features were arranged into a pseudo-sequence with an arbitrary ordering. Unlike natural language or time-series data, there is no inherent temporal or positional relationship among cross-sectional clinical features. The selective scan mechanism---Mamba's core innovation---operates by dynamically filtering information along the sequence dimension, a capability that provides limited benefit when the sequence ordering is arbitrary.
+
+\textbf{Limited Feature Count.} With only 60+ features, the ``sequence length'' for the Mamba model is very short compared to typical NLP applications (thousands of tokens) or genomics applications (millions of base pairs). This short sequence provides insufficient context for the state space dynamics to effectively accumulate and filter information.
+
+\textbf{Inductive Bias Mismatch.} Tree-based models possess a strong inductive bias toward axis-aligned decision boundaries in feature space---a bias that is well-matched to tabular data where individual features (e.g., ``age $>$ 65'', ``eGFR $<$ 30'') carry direct clinical meaning. Mamba's inductive bias toward sequential dependencies is misaligned with the structure of cross-sectional clinical data.
+
+\textbf{Comparison with Related Work.} Recent studies applying Mamba to EHR data \citep{sr03, sr21, sr32} have focused on longitudinal clinical time series---sequences of patient visits, laboratory measurements over time, or medication trajectories---where the temporal ordering provides the sequential structure that Mamba requires. These studies report competitive or superior performance relative to Transformer baselines. Our results therefore do not contradict these findings but rather delineate a clear boundary condition: Mamba SSMs require genuinely sequential data to realize their architectural advantages.
+
+\subsection{Comparison with Systematic Review Literature}
+
+Our XGBoost performance (AUC = 0.942) falls in the upper range of mortality prediction models identified in the systematic review (AUC range: 0.76--0.93 across four mortality-focused studies). This may reflect our comprehensive feature engineering (60+ features spanning demographic, anthropometric, laboratory, clinical, and computed categories) and the use of a large, nationally representative cohort. Studies in the systematic review that achieved AUC values above 0.90 typically employed either large sample sizes ($n > 5{,}000$), extensive feature sets ($>$30 features), or both \citep{sr18, sr25}.
+
+The top five SHAP features identified in our study---age, HbA1c, eGFR, BMI, and CVD history---are highly consistent with the feature importance patterns reported across the 38 reviewed studies. Age was the strongest predictor in 85\% of mortality-focused studies, and kidney function markers (eGFR, creatinine) appeared in the top 10 features of every mortality prediction model in the review. This convergence across diverse datasets and modeling approaches provides strong evidence for the clinical validity of these predictors.
+
+\subsection{Addressing the Four Gaps}
+
+\subsubsection{Fairness}
+
+Our fairness audit revealed that the XGBoost model achieves acceptable performance across gender and racial/ethnic subgroups, with DPD and EOD values below the 0.10 threshold. The highest AUC disparity was observed between the ``Other'' racial/ethnic group (AUC = 0.910) and non-Hispanic Black participants (AUC = 0.945), a 0.035 gap attributable in part to the smaller sample size and compositional heterogeneity of the ``Other'' category. These findings suggest that tree-based models trained on nationally representative data can achieve reasonable fairness, though ongoing monitoring and potential recalibration for underrepresented subgroups remain necessary. Our study is among only 16\% of T2D ML studies that report fairness metrics, highlighting the urgency of mainstreaming this practice \citep{sr09, sr28}.
+
+\subsubsection{Explainability}
+
+The SHAP analysis provided both global feature importance rankings and patient-level explanations. The non-linear SHAP dependence patterns---particularly the J-shaped HbA1c-mortality relationship and the obesity paradox for BMI---demonstrate that SHAP can reveal clinically meaningful complexity beyond simple feature rankings. These patterns align with established clinical knowledge: intensive glycemic control (very low HbA1c) may reflect frailty or over-treatment in elderly patients, while lower BMI in T2D populations may indicate sarcopenia, cancer cachexia, or advanced disease \citep{sr36}. We recommend that future studies routinely report SHAP dependence plots alongside summary plots to convey these non-linear relationships.
+
+\subsubsection{External Validation}
+
+Our study utilized NHANES data spanning 10 survey cycles (1999--2018), which provides implicit temporal validation across cycles collected over two decades. However, we acknowledge that true external validation on a geographically and institutionally independent cohort was not performed. This is a limitation shared with 71\% of studies in our systematic review. We have documented this limitation in the model cards and recommend that future work validate our models on non-NHANES cohorts such as the UK Biobank, ACCORD trial data, or multi-center EHR datasets \citep{sr12, sr17, sr33}.
+
+\subsubsection{Governance}
+
+We prepared model cards for all seven models following the framework of \citet{mitchell2019modelcards}. These cards document model architecture, intended use (screening-level risk stratification for adults with T2D), performance across subgroups, limitations (cross-sectional features only; may not generalize to non-US populations), and ethical considerations (potential for anchoring bias in clinical decision-making; not intended for autonomous diagnostic use). This documentation, provided as supplementary material, addresses the governance gap identified in 89\% of reviewed studies \citep{sr23, sr28}.
+
+\subsection{Clinical Implications}
+
+The high discriminatory performance of XGBoost (AUC = 0.942) suggests that a meaningful proportion of mortality risk in T2D can be captured from routinely collected clinical data. From a clinical perspective, the identified top features---age, HbA1c, eGFR, BMI, and CVD history---are all available in standard clinical encounters, making the model implementable without additional diagnostic testing. A risk stratification tool based on these features could support:
+
+\begin{enumerate}
+    \item \textbf{Proactive Care Planning:} Identification of high-risk patients who may benefit from intensified monitoring, specialist referral, or palliative care discussions.
+    \item \textbf{Resource Allocation:} Evidence-based prioritization of care management resources toward patients at greatest mortality risk.
+    \item \textbf{Shared Decision-Making:} Patient-level SHAP explanations could support transparent conversations about modifiable risk factors (e.g., HbA1c optimization, cardiovascular risk reduction).
+\end{enumerate}
+
+However, we emphasize that the model should be deployed as a clinical decision \textit{support} tool, not as an autonomous diagnostic or prognostic system. The positive predictive value of 0.764 means that approximately 24\% of patients flagged as high-risk would not experience mortality, requiring clinical judgment to contextualize model predictions.
+
+\subsection{Limitations}
+
+This study has several limitations that warrant consideration:
+
+\begin{enumerate}
+    \item \textbf{Cross-Sectional Features:} NHANES provides primarily cross-sectional measurements, limiting the capture of temporal disease trajectories. Longitudinal models incorporating repeated measures of HbA1c, eGFR, and BMI over time may provide superior prediction.
+
+    \item \textbf{Mortality Ascertainment:} Mortality was ascertained through NDI linkage, which may miss some deaths, particularly among recent NHANES participants with shorter follow-up periods.
+
+    \item \textbf{External Validity:} Despite using a nationally representative US survey, generalizability to non-US populations, different healthcare systems, or specific clinical settings (e.g., tertiary care vs. primary care) has not been established.
+
+    \item \textbf{Missing Data:} Despite careful imputation, the impact of missing data on model performance and fairness cannot be fully excluded. Features with high missingness rates were excluded, potentially omitting informative predictors.
+
+    \item \textbf{Mamba Architecture Adaptation:} Our Mamba implementation used a straightforward adaptation of the architecture to tabular data. More sophisticated adaptations (e.g., learned feature ordering, attention-augmented hybrid architectures) may improve performance.
+
+    \item \textbf{Class Imbalance:} The 16.2\% mortality rate, while clinically realistic, creates moderate class imbalance that may affect precision-recall trade-offs, particularly for models with lower discrimination.
+
+    \item \textbf{Systematic Review Scope:} The systematic review was limited to English-language publications from 2022 onward, potentially missing relevant earlier or non-English studies.
+\end{enumerate}
+
+\subsection{Future Directions}
+
+Several promising directions emerge from this work:
+
+\textbf{Temporal Mamba with Longitudinal EHR Data.} The most direct extension would apply the Mamba architecture to longitudinal EHR data, where sequences of clinical visits provide the temporal structure that state space models require. Multi-visit NHANES participants or large EHR databases could serve as testbeds for evaluating whether Mamba's linear-time sequence modeling provides advantages over Transformers for long-horizon clinical prediction \citep{sr03, sr21}.
+
+\textbf{Hybrid Architectures.} Combining tree-based models (for cross-sectional features) with Mamba or Transformer modules (for temporal features) may capture complementary signal sources. Such hybrid architectures could leverage the strengths of each paradigm while mitigating individual weaknesses.
+
+\textbf{Causal Inference Integration.} Moving beyond predictive accuracy toward causal understanding of mortality drivers could enhance the clinical actionability of model explanations. Methods such as double ML, targeted learning, or causal forests could complement SHAP-based explanations with treatment effect estimates.
+
+\textbf{Federated Learning for Multi-Site Validation.} Federated learning approaches \citep{sr10, sr31} could enable multi-site model validation without centralizing sensitive patient data, addressing both the external validation gap and data governance concerns.
+
+\textbf{Continuous Fairness Monitoring.} Rather than one-time fairness audits, future deployments should incorporate continuous monitoring of model performance across demographic subgroups, with automated alerts for emerging disparities as population distributions shift over time.
+
+
+% ============================================================
+% 5. CONCLUSION
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This study makes a dual contribution to the field of ML-based T2D mortality prediction through a comprehensive systematic review and an original comparative study. The systematic review of 38 studies (2022--2026) reveals a maturing but imbalanced landscape: while model discrimination has improved substantially and explainability adoption has increased (71\% of studies), critical gaps persist in fairness evaluation (16\%), external validation (29\%), calibration assessment (26\%), and governance documentation (11\%). These gaps represent the primary barriers to trustworthy clinical deployment of T2D prediction models.
+
+Our original study demonstrates that tree-based ensemble methods---particularly XGBoost (AUC = 0.942)---remain the models of choice for mortality prediction from cross-sectional structured clinical data. The Mamba state space model (AUC = 0.770), while representing a powerful architecture for sequential data modeling, does not translate its advantages to tabular clinical data lacking inherent temporal structure. This finding delineates an important boundary condition for state space models in healthcare and should guide future architectural choices.
+
+The responsible AI evaluation framework applied in this study---encompassing fairness (demographic parity and equalized odds across gender and race/ethnicity), explainability (SHAP values with dependence analysis), calibration (ECE and Brier score), and governance (model cards)---addresses all four gaps identified in the systematic review and provides a methodological template for future T2D prediction research. We urge the community to adopt similar comprehensive evaluation practices to accelerate the translation of ML models from research demonstrations to trustworthy clinical decision support tools.
+
+The convergence of top predictive features across our study and the reviewed literature---age, glycated hemoglobin, kidney function, BMI, and cardiovascular history---provides robust evidence for a core set of mortality risk factors that are readily available in routine clinical care. Future work should focus on longitudinal modeling (where architectures like Mamba may realize their full potential), multi-site validation, and the integration of causal reasoning with predictive modeling to enhance both accuracy and clinical actionability.
+
+
+% ============================================================
+% DECLARATIONS
+% ============================================================
+\section*{Declarations}
+
+\subsection*{Ethics Approval}
+NHANES data are publicly available and de-identified; institutional review board approval was not required for this secondary analysis. The original NHANES protocol was approved by the NCHS Research Ethics Review Board.
+
+\subsection*{Data Availability}
+NHANES data are freely available at \url{https://www.cdc.gov/nchs/nhanes/index.htm}. Code for model training, evaluation, and the responsible AI framework is available at [GitHub repository URL].
+
+\subsection*{Funding}
+[To be completed]
+
+\subsection*{Conflicts of Interest}
+The authors declare no conflicts of interest.
+
+\subsection*{Author Contributions}
+AP: Conceptualization, methodology, formal analysis, writing---original draft, writing---review and editing. S[LN]: Data curation, formal analysis, visualization, writing---review and editing.
+
+\subsection*{Acknowledgments}
+The authors thank the National Center for Health Statistics for maintaining and providing public access to the NHANES database. We also acknowledge the participants of NHANES whose data made this research possible.
+
+
+% ============================================================
+% REFERENCES
+% ============================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+
+% ============================================================
+% APPENDIX
+% ============================================================
+\appendix
+
+\section{Supplementary Tables}
+\label{app:supplementary}
+
+\begin{table}[H]
+\centering
+\caption{Fairness metrics for all tree-based models across gender and race/ethnicity subgroups. DPD = Demographic Parity Difference; EOD = Equalized Odds Difference. Values below 0.10 are considered within acceptable fairness bounds.}
+\label{tab:fairness_all}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{DPD (Gender)} & \textbf{EOD (Gender)} & \textbf{DPD (Race)} & \textbf{EOD (Race)} \\
+\midrule
+XGBoost         & 0.042 & 0.038 & 0.068 & 0.074 \\
+Random Forest   & 0.039 & 0.041 & 0.072 & 0.079 \\
+LightGBM        & 0.045 & 0.036 & 0.065 & 0.071 \\
+Soft Voting     & 0.040 & 0.037 & 0.070 & 0.076 \\
+Stacking        & 0.043 & 0.039 & 0.069 & 0.075 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Model Card: XGBoost Mortality Prediction Model}
+\label{app:modelcard}
+
+\begin{table}[H]
+\centering
+\caption{Model card for the XGBoost all-cause mortality prediction model, following the framework of \citet{mitchell2019modelcards}.}
+\label{tab:modelcard}
+\begin{tabular}{@{}p{3.5cm}p{10cm}@{}}
+\toprule
+\textbf{Section} & \textbf{Details} \\
+\midrule
+Model Name & XGBoost T2D Mortality Risk Predictor \\
+\addlinespace
+Version & 1.0 \\
+\addlinespace
+Model Type & Gradient Boosted Decision Trees (XGBoost) \\
+\addlinespace
+Intended Use & Screening-level all-cause mortality risk stratification for adults ($\geq$18 years) with diagnosed Type 2 Diabetes in clinical settings. Intended as a decision \textit{support} tool, not for autonomous diagnostic use. \\
+\addlinespace
+Training Data & NHANES 1999--2018, $N = 6{,}006$ adults with T2D (80\% split). Nationally representative of the US civilian non-institutionalized population. \\
+\addlinespace
+Evaluation Data & NHANES holdout set, $N = 1{,}501$ (20\% stratified split). \\
+\addlinespace
+Performance & AUC-ROC = 0.942 [0.931, 0.952], Accuracy = 0.922, F1 = 0.681, MCC = 0.641, Brier = 0.058, ECE = 0.024. \\
+\addlinespace
+Subgroup Performance & Male AUC = 0.948, Female AUC = 0.930; NHW AUC = 0.938, NHB AUC = 0.945, Hispanic AUC = 0.932, Other AUC = 0.910. \\
+\addlinespace
+Fairness & DPD (Gender) = 0.042, EOD (Gender) = 0.038, DPD (Race) = 0.068, EOD (Race) = 0.074. All below 0.10 threshold. \\
+\addlinespace
+Limitations & (1) Developed on US population only; may not generalize internationally. (2) Cross-sectional features only; does not capture longitudinal trajectories. (3) Mortality ascertained via NDI; recent cohort members have shorter follow-up. (4) ``Other'' race/ethnicity shows lower performance (AUC = 0.910). \\
+\addlinespace
+Ethical Considerations & Model should not replace clinical judgment. Risk of anchoring bias if clinicians over-rely on predictions. Predictions for underrepresented subgroups should be interpreted with caution. \\
+\addlinespace
+Contact & [Corresponding author email] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

@@ -1,0 +1,28 @@
+# Virtual Environment
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+
+# Large Data Files (MIMIC-IV raw subsets)
+data100k/
+
+# Python Data / Models
+*.npy
+*.joblib
+*.pkl
+
+# LaTeX Auxiliary Files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.pdf
+
+# OS/IDE
+.DS_Store
+.vscode/
+.idea/
